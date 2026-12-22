@@ -1,4 +1,4 @@
-**Carp 手册**
+**Carp 2.4.1 手册**
 
 **开始使用**
 - [[快速开始]]
@@ -25,4 +25,4 @@
 
 ---
 
-[项目主页](https://github.com/ovonvm/carp) · [在线手册](https://ovonvm.github.io/carp/)
+[项目主页](https://github.com/ovonvm/carp) · [Wiki 首页](https://github.com/ovonvm/carp/wiki) · [2.x 发布说明](https://github.com/ovonvm/carp/releases)

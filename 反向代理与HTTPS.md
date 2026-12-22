@@ -36,6 +36,12 @@ server {
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+Carp 只读取 `X-Real-IP` 作为客户端地址，不读取 `X-Forwarded-For`。只有直连来源地址位于可信代理列表中时才会采用 `X-Real-IP`；默认只信任本机回环地址（`127.0.0.1` 和 `::1`）。
+
+- Nginx 与 Carp 在同一台机器：上面的示例无需额外配置。
+- Nginx 在另一台机器或容器中：启动 Carp 时加 `-trusted-proxy <Nginx 的 IP 或 CIDR>`，或设置 `CARP_TRUSTED_PROXIES=10.0.0.5,10.0.1.0/24`；可重复指定。
+- 不要在未配置可信代理时把反代地址伪造为任意值，否则客户端可以直接伪造 `X-Real-IP` 绕过按 IP 的限流。
+
 ## 5.3 加上 HTTPS
 
 用证书工具（certbot 等）签发证书后，把 server 改为 443，并把 HTTP 重定向到 HTTPS：
@@ -63,7 +69,7 @@ server {
 }
 ```
 
-启用 HTTPS 后，建议在 `carp.env` 中设置 `CARP_COOKIE_SECURE=always`（或先设为 `auto` 观察），然后重启服务。
+启用 HTTPS 后，建议在 `conf/carp.env` 中设置 `CARP_COOKIE_SECURE=always`（或先设为 `auto` 观察），然后重启服务。
 
 ## 5.4 Caddy 示例
 
@@ -82,6 +88,8 @@ carp.example.com {
 }
 ```
 
+使用非本机的反代时，同样需要让 Carp 信任该反代地址，并确认 Caddy 发送了 `X-Real-IP`（可用 `header_up X-Real-IP {remote_host}`）。
+
 ## 5.5 常见问题
 
 | 现象 | 原因 | 处理 |
@@ -91,12 +99,14 @@ carp.example.com {
 | 大文件上传失败 | 代理请求体上限太小 | 提高 `client_max_body_size`（示例 8g） |
 | 上传速度只有 1 MB/s 左右 | 代理被配置成不缓冲 | 移除 `proxy_request_buffering off`、`proxy_buffering off`、`proxy_http_version 1.1`，保持 nginx 默认 |
 | 长下载中断 | 网络抖动/代理空闲超时 | 一般无需改；确需时再调 `proxy_read_timeout` |
-| 反代后所有用户显示同一 IP | 未传或未信任 `X-Forwarded-For` | Carp 默认按 `RemoteAddr` 计限流；在可信反代后按需配置 |
+| 反代后所有用户显示同一 IP，或登录/注册被一起限流 | 直连来源不在可信代理中，或未传 `X-Real-IP` | 在反代设置 `X-Real-IP $remote_addr`；Carp 用 `-trusted-proxy`/`CARP_TRUSTED_PROXIES` 信任反代地址；只读 `X-Real-IP`，不读 `X-Forwarded-For` |
 
 ## 5.6 安全清单
 
-- 公网暴露前：**改掉初始密码**，为每个使用者单独建账号 (不要共用 `admin`)。
+- 公网暴露前：**改掉初始密码**，为每个使用者单独建账号（不要共用 `admin`）。
 - 注册功能默认关闭；需要开放时，在「系统设置」里打开，并确认有备份与访问控制。
-- Carp 内置登录失败锁定（连续失败会临时锁定账号），但**没有 IP 级限流**；公网部署建议在反向代理/WAF 上补全局限流。
-- 定期备份（「7. 升级、备份与迁移」），并至少做一次恢复演练。
-- 不要把 `127.0.0.1:50011` 明文端口直接映射到公网。
+- Carp 内置了注册 IP 限流（同一 IP 每小时最多 5 个账号）、登录连续失败 5 次后的账号锁定（30 秒起，逐次翻倍，最长 15 分钟）以及按令牌 + IP 的分享验密限流。建议仍在反向代理/WAF 上配置全局限流。
+- 正确配置可信代理后再依赖上述 IP 限流；登录锁定可能被他人用来暂时锁定账号，不要把它当作唯一的防护。
+- Carp 的统一响应头包含 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 和基础 CSP 约束；这不是 WAF 的替代品。
+- 定期备份（[[升级与备份]]），并至少做一次恢复演练。
+- 不要把 `127.0.0.1:50011` 明文端口直接映射到公网；分享预览只允许白名单内的内联文件类型。
