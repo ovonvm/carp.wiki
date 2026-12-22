@@ -7,8 +7,8 @@ Linux 上推荐用安装包自带的 `install.sh`：它会安装程序、创建�
 ## 4.1 安装包方式（推荐）
 
 ```bash
-tar -xzf carp-2.4.1-linux-amd64.tar.gz
-cd carp-2.4.1-linux-amd64
+tar -xzf carp-2.4.2-linux-amd64.tar.gz
+cd carp-2.4.2-linux-amd64
 sha256sum -c SHA256SUMS
 sudo ./install.sh
 ```
